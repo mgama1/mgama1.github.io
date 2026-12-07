@@ -42,7 +42,7 @@ input.pf{width:100%;border:0;background:none;text-align:center;color:var(--ink)}
 .ghost{background:#fff;border:1px dashed #b8c6d6;border-radius:8px;padding:3px 12px;color:var(--pri);font-weight:600}.ghost:hover{background:var(--pribg)}
 .dz{color:var(--mut);background:#f8fafc;font-size:12px;cursor:pointer;padding:5px}.empty{color:var(--mut)}.addc{background:#fbfcfe}
 .af{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;direction:rtl}.af input{border:1px solid var(--line);background:#fff;border-radius:8px;padding:4px 8px;width:110px}.af .rn{width:76px}
-.slot.blk td{background:var(--warnbg)}.slot.blk .dz{color:var(--warn);font-weight:600}.sdt{border:1px solid var(--line);border-radius:8px;padding:3px 6px;background:#fff;max-width:140px}.cm{flex-basis:100%;font-size:12px;text-align:start;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:4px 8px}.cm.i{color:var(--pri);background:var(--pribg)}.cm.n{color:var(--mut);background:none;padding:0}
+.slot.blk td{background:var(--warnbg)}.slot.blk .dz{color:var(--warn);font-weight:600}.stm{display:block;margin:0 auto 4px;width:112px;border:1px solid var(--line);border-radius:8px;padding:3px 6px;background:#fff}.sdt{border:1px solid var(--line);border-radius:8px;padding:3px 6px;background:#fff;max-width:140px}.cm{flex-basis:100%;font-size:12px;text-align:start;color:var(--warn);background:var(--warnbg);border-radius:8px;padding:4px 8px}.cm.i{color:var(--pri);background:var(--pribg)}.cm.n{color:var(--mut);background:none;padding:0}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}#toast.on{opacity:1}
 @media (max-width:860px){.wrap{grid-template-columns:1fr}.side{position:static;max-height:260px}}
 @media print{.top,.tabsr,.tool,.side,.np,.x{display:none!important}.wrap{display:block;padding:0}.main{border:0}body{background:#fff}th,.chip{background:#fff!important;color:#000!important}th,td{border-color:#000}}
@@ -55,6 +55,9 @@ input.pf{width:100%;border:0;background:none;text-align:center;color:var(--ink)}
 .pkl{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mut)}.pkl img{height:40px}
 .pkw{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:6px 10px;margin:12px 18px 0;font-size:12px}
 .pri:disabled{opacity:.5;cursor:default}@media print{#pk,#xl{display:none!important}}
+.gb{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.ghost.bt-b{border-style:solid;color:var(--ok);border-color:var(--ok)}.ghost.bt-b:hover{background:var(--okbg)}
+.bt{display:flex;flex-direction:column;gap:5px;direction:rtl;min-width:240px;text-align:start}.bi{display:flex;align-items:center;gap:8px;padding:3px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer}.bi.occ{background:#fff8ec;border-color:#f0d3a4}
+.bro{flex:1;font-weight:600}.bn{width:68px;border:1px solid var(--line);background:#fff;border-radius:6px;padding:2px 6px;text-align:center}.bb{display:flex;gap:6px;justify-content:center;align-items:center}.bt .cm{flex-basis:auto;text-align:center}
 </style></head><body>
 <header class="top"><div class="brand"><b>HTI</b><span>محرر جدول الامتحانات</span></div>
 <span class="pill">المواعيد:<b id="pS">0</b></span><span class="pill">الامتحانات:<b id="pE">0</b></span><span class="pill" id="pL">غير موزّع:<b>0</b></span>
@@ -111,13 +114,29 @@ function place(sid,d,i){const[name,prof]=D.y[S.yr][d].c[i],k=norm(name);let move
  e.depts.push(d);(e.names=e.names||{})[d]=name;(prof||"").split(" / ").filter(Boolean).forEach(p=>e.profs.includes(p)||e.profs.push(p));
  ui.add={e:e.id,d};ui.pick=null;save();render();
  say(e.depts.length>1?`تم دمج المادة مع ${e.depts.length-1} قسم/أقسام أخرى في خانة واحدة`:moved?"تم نقل المادة إلى هذا الموعد":"تمت الإضافة")}
-function suggest(room,e,d){const k=rk(room),y=sl(e.slot).yr,rem=etot(e,d,y)-asg(e,d),df=S.def[y+d];let a=null,b=null;
- if(k)S.exams.forEach(x=>{const t=sl(x.slot);x.rows.forEach(r=>{if(rk(r.r)==k){b=r.n;if(t.yr==y&&r.d==d)a=r.n}})});
- const v=a??b??df,n=v?(rem>0?Math.min(v,rem):v):(rem>0?rem:"");return{n,v,src:a!=null?1:b!=null?2:0}}
+const sk=t=>t.date+" "+t.from;
+/* nearest earlier-or-equal slot; if none exists, the nearest later one */
+function nearest(c,s){const k0=sk(s),b=c.filter(x=>sk(x.t)<=k0),a=c.filter(x=>sk(x.t)>k0),
+ pk=(l,g)=>l.reduce((m,x)=>!m||g*sk(x.t).localeCompare(sk(m.t))>=0?x:m,null);return b.length?pk(b,1):pk(a,-1)}
+/* single room: last count used in that room within the SAME level (year), any department */
+function suggest(room,e,d){const k=rk(room),s=sl(e.slot),y=s.yr,rem=etot(e,d,y)-asg(e,d),df=S.def[y+d];let v=null;
+ if(k){const c=[];S.exams.forEach(x=>{if(x==e)return;const t=sl(x.slot);if(!t||t.yr!=y)return;x.rows.forEach(r=>{if(rk(r.r)==k)c.push({t,n:r.n})})});const m=nearest(c,s);if(m)v=m.n}
+ const src=v!=null?1:0;if(v==null)v=df;
+ const n=v?(rem>0?Math.min(v,rem):v):(rem>0?rem:"");return{n,v,src}}
+/* batch: the room list of the last exam of the same level + department */
+function lastRooms(e,d){const s=sl(e.slot),y=s.yr,c=[];
+ S.exams.forEach(x=>{if(x==e)return;const t=sl(x.slot);if(!t||t.yr!=y)return;const rs=x.rows.filter(r=>r.d==d);if(rs.length)c.push({t,x,rs})});
+ const m=nearest(c,s);return m?{t:m.t,name:m.x.name,rs:m.rs}:null}
+function batchPlan(e,d){const L=lastRooms(e,d);if(!L)return null;const rem=etot(e,d)-asg(e,d);let left=rem>0?rem:Infinity;
+ const seen=new Set(e.rows.filter(r=>r.d==d).map(r=>rk(r.r))),items=[];
+ L.rs.forEach(r=>{const k=rk(r.r);if(!k||seen.has(k)||left<=0)return;seen.add(k);const n=Math.min(r.n,left);left-=n;const c=conf(r.r,e);items.push({r:r.r,n,c,on:!c.length})});
+ return{name:L.name,t:L.t,items}}
+const bbtn=(e,d)=>{const p=batchPlan(e,d);return p&&p.items.length?`<button class="ghost bt-b" data-a="batch" data-e="${e.id}" data-d="${esc(d)}" title="${esc("نفس قاعات وأعداد آخر امتحان لنفس القسم والفرقة: "+p.name)}">⚡ قاعات آخر مرة (${p.items.length})</button>`:""};
 function addcell(e,d,rem){const u=ui.add;
+ if(u&&u.b&&u.e==e.id&&u.d==d){const p=batchPlan(e,d);if(p&&p.items.length)return `<td colspan="2" class="np addc"><div class="bt" data-e="${e.id}" data-d="${esc(d)}"><div class="cm n">آخر مرة (${esc(d)} · الفرقة ${YN[S.yr]}): ${esc(p.name)} · ${fd(p.t.date)}</div>${p.items.map(x=>`<label class="bi${x.c.length?" occ":""}"${x.c.length?` title="${esc("القاعة مستخدمة في نفس الوقت بواسطة:\n"+x.c.join("\n"))}"`:""}><input type="checkbox" class="bc"${x.on?" checked":""} data-r="${esc(x.r)}"><span class="bro">${esc(x.r)}</span><input class="bn" type="number" min="1" value="${x.n}">${x.c.length?`<span class="rw"> ⚠</span>`:""}</label>`).join("")}<div class="bb"><button class="pri" data-a="btgo">إضافة المحدد</button><button class="x" data-a="addno">✕</button></div></div></td>`}
  if(u&&u.e==e.id&&u.d==d){const df=S.def[S.yr+d],sug=suggest("",e,d).n;
-  return `<td colspan="2" class="np addc"><div class="af" data-e="${e.id}" data-d="${esc(d)}"><input class="rr" placeholder="القاعة" autocomplete="off"><input class="rn" type="number" min="1" value="${sug}"><button class="pri" data-a="addgo">إضافة</button><button class="x" data-a="addno">✕</button><div class="cm n">${df?"المقترح "+sug+" طالب (المعتاد لهذا القسم)":"اكتب القاعة وعدد الطلاب"}</div></div></td>`}
- return `<td colspan="2" class="np addc"><button class="ghost" data-a="addroom" data-e="${e.id}" data-d="${esc(d)}">+ قاعة${rem>0?" · باقي "+rem:""}</button></td>`}
+  return `<td colspan="2" class="np addc"><div class="af" data-e="${e.id}" data-d="${esc(d)}"><input class="rr" placeholder="القاعة" autocomplete="off"><input class="rn" type="number" min="1" value="${sug}"><button class="pri" data-a="addgo">إضافة</button><button class="x" data-a="addno">✕</button>${bbtn(e,d)}<div class="cm n">${df?"المقترح "+sug+" طالب (المعتاد لهذا القسم)":"اكتب القاعة وعدد الطلاب"}</div></div></td>`}
+ return `<td colspan="2" class="np addc"><div class="gb"><button class="ghost" data-a="addroom" data-e="${e.id}" data-d="${esc(d)}">+ قاعة${rem>0?" · باقي "+rem:""}</button>${bbtn(e,d)}</div></td>`}
 function table(){
  norder();
  const ss=yslots().sort((a,b)=>(a.date+a.from).localeCompare(b.date+b.from));
@@ -134,7 +153,7 @@ function table(){
   if(!all.length)all.push(`<td colspan="5" class="empty">اسحب مادة إلى هنا</td>`);
   nrows+=all.length+1;
   all.forEach((b,i)=>{
-   sh+=`<tr class="slot${bl?" blk":""}${i||si?"":" first"}" data-s="${s.id}">${i||si?"":"@@DAY@@"}${i?"":`<td class="tm" rowspan="${all.length+1}">${trg(s.from,s.to)}<button class="x" data-a="delslot" data-s="${s.id}" title="حذف الموعد">✕</button></td>`}${b}</tr>`});
+   sh+=`<tr class="slot${bl?" blk":""}${i||si?"":" first"}" data-s="${s.id}">${i||si?"":"@@DAY@@"}${i?"":`<td class="tm" rowspan="${all.length+1}">${ui.et==s.id?`<input type="time" class="stm" data-k="f" value="${s.from}"><input type="time" class="stm" data-k="t" value="${s.to}"><div><button class="pri" data-a="timeok" data-s="${s.id}" style="padding:2px 10px">OK</button><button class="x" data-a="timeno">✕</button></div>`:`${trg(s.from,s.to)}<button class="x" data-a="edittime" data-s="${s.id}" title="تعديل الوقت">✎</button><button class="x" data-a="delslot" data-s="${s.id}" title="حذف الموعد">✕</button>`}</td>`}${b}</tr>`});
   sh+=`<tr class="np slot${bl?" blk":""}" data-s="${s.id}"><td colspan="5" class="dz" data-a="put" data-s="${s.id}">${bl?"⛔ تعارض: هذا القسم لديه امتحان آخر في نفس الوقت":ui.pick?"اضغط لوضع المادة المحددة هنا":"⬇ اسحب مادة إلى هنا"}</td></tr>`});
   const f=g.items[0],dc=`<td rowspan="${nrows}">${dn(g.date)}</td><td rowspan="${nrows}">${ui.ed==f.id?`<input type="date" class="sdt" data-s="${f.id}" value="${g.date}"><button class="pri" data-a="editok" style="padding:2px 10px;margin-inline-start:4px">OK</button><button class="x" data-a="editno">✕</button>`:`${fd(g.date)}<button class="x" data-a="editdate" data-s="${f.id}" title="تعديل التاريخ">✎</button>`}</td>`;
   h+=`<tbody class="day">${sh.replace("@@DAY@@",()=>dc)}</tbody>`});
@@ -157,8 +176,8 @@ function render(){
  let left=0;S.exams.forEach(e=>{const s=sl(e.slot);e.depts.forEach(d=>{const r=etot(e,d,s.yr)-asg(e,d);if(r>0)left+=r})});
  $("#pS").textContent=S.slots.length;$("#pE").textContent=S.exams.length;$("#pL").className="pill "+(left?"bad":"ok");$("#pL").innerHTML=`غير موزّع:<b>${left}</b>`;
  $("#side").innerHTML=side();$("#main").innerHTML=table();
- rddHide();if(ui.er&&!(ex(ui.er.e)&&ex(ui.er.e).rows[ui.er.i]))ui.er=null;if(ui.add){const r=$(".rr");r&&r.focus()}else if(ui.er){const r=$(".er");r&&(r.focus(),r.select())}}
-function chk(f){const e=ex(f.dataset.e),room=f.querySelector(".rr").value,sg=suggest(room,e,f.dataset.d),rn=f.querySelector(".rn");if(!rn.dataset.t)rn.value=sg.n;const note=sg.src?`المقترح ${sg.n} طالب (${sg.src==1?"آخر استخدام لهذه القاعة لنفس القسم والفرقة":"آخر استخدام لهذه القاعة"}${sg.v>sg.n?"، مخفّض إلى العدد المتبقي":""})`:"";c=conf(room,e),k=rk(room),sm=k?e.rows.filter(r=>rk(r.r)==k):[],m=f.querySelector(".cm"),du=dup(room,e,f.dataset.d);
+ rddHide();if(ui.et&&!sl(ui.et))ui.et=null;if(ui.er&&!(ex(ui.er.e)&&ex(ui.er.e).rows[ui.er.i]))ui.er=null;if(ui.add){const r=$(".rr")||$("[data-a=btgo]");r&&r.focus()}else if(ui.er){const r=$(".er");r&&(r.focus(),r.select())}else if(ui.et){const r=$(".stm");r&&r.focus()}}
+function chk(f){const e=ex(f.dataset.e),room=f.querySelector(".rr").value,sg=suggest(room,e,f.dataset.d),rn=f.querySelector(".rn");if(!rn.dataset.t)rn.value=sg.n;const note=sg.src?`المقترح ${sg.n} طالب (آخر استخدام لهذه القاعة في نفس الفرقة${sg.v>sg.n?"، مخفّض إلى العدد المتبقي":""})`:"";c=conf(room,e),k=rk(room),sm=k?e.rows.filter(r=>rk(r.r)==k):[],m=f.querySelector(".cm"),du=dup(room,e,f.dataset.d);
  m.className="cm"+(c.length||du.length?"":sm.length?" i":" n");
  m.innerHTML=(du.length?"⚠ هذه القاعة مضافة بالفعل لنفس القسم والفرقة في هذا الامتحان ("+du.map(r=>r.n+" طالب").join("، ")+").<br>":"")+(c.length?"⚠ القاعة مستخدمة في نفس الوقت بواسطة: "+c.map(esc).join("; ")+". يمكن المشاركة، لكن تأكد قبل الإضافة.":"")+(c.length&&sm.length?"<br>":"")+(sm.length?"ℹ هذه القاعة مستخدمة بالفعل في نفس الامتحان: "+sm.map(r=>esc(r.d)+" ("+r.n+" طالب)").join("، ")+".":"")+((c.length||sm.length)&&note?"<br>":"")+note;if(!du.length&&!c.length&&!sm.length&&!note)m.className="cm n"}
 document.addEventListener("input",ev=>{const f=ev.target.closest(".af");if(f&&ev.target.classList.contains("rn"))ev.target.dataset.t=1;if(f&&ev.target.classList.contains("rr")){const b=f.querySelector(".pri");delete b.dataset.ok;b.textContent="إضافة";chk(f)}});
@@ -175,9 +194,21 @@ function applyDate(sid,val){const s0=sl(sid),grp=S.slots.filter(s=>s.yr==s0.yr&&
  for(const s of grp){const cx=slotConflict(s.yr,val,s.from,s.to,ids);if(cx){ui.ed=null;render();return say(cx,5000)}
   const hyp={date:val,from:s.from,to:s.to};for(const x of S.exams.filter(x=>x.slot==s.id))for(const d of x.depts){const cl=clash(s.yr,d,x.key,hyp);if(cl.length){ui.ed=null;render();return say(`⛔ لا يمكن نقل الموعد: ${d} لديهم امتحان "${cl[0]}" في نفس الوقت`,5000)}}}
  grp.forEach(s=>s.date=val);ui.ed=null;save();render();let n=0;S.exams.filter(x=>ids.includes(x.slot)).forEach(x=>x.rows.forEach(r=>{if(conf(r.r,x).length)n++}));say(n?`تم تغيير التاريخ — تنبيه: ${n} قاعة مستخدمة في نفس الوقت بامتحان آخر`:"تم تغيير التاريخ")}
+function applyTime(sid,from,to){const s=sl(sid);if(!s)return;
+ if(!from||!to||tm(from)>=tm(to))return say("اختر وقت بداية ونهاية صحيحين");
+ if(from==s.from&&to==s.to){ui.et=null;render();return}
+ const cx=slotConflict(s.yr,s.date,from,to,[s.id]);if(cx)return say(cx,5000);
+ const hyp={date:s.date,from,to};
+ for(const x of S.exams.filter(x=>x.slot==s.id))for(const d of x.depts){
+  const cl=S.exams.filter(o=>{const t=sl(o.slot);return o.slot!=s.id&&t&&t.yr==s.yr&&o.depts.includes(d)&&o.key!=x.key&&ovl(t,hyp)}).map(o=>o.name);
+  if(cl.length)return say(`⛔ لا يمكن تغيير الوقت: ${d} لديهم امتحان "${cl[0]}" في نفس الوقت`,5000)}
+ s.from=from;s.to=to;ui.et=null;save();render();
+ let n=0;S.exams.filter(x=>x.slot==s.id).forEach(x=>x.rows.forEach(r=>{if(conf(r.r,x).length)n++}));
+ say(n?`تم تغيير الوقت — تنبيه: ${n} قاعة مستخدمة في نفس الوقت بامتحان آخر`:"تم تغيير الوقت")}
+document.addEventListener("keydown",ev=>{if(!ev.target.classList||!ev.target.classList.contains("stm"))return;if(ev.key=="Enter"){ev.preventDefault();$("[data-a=timeok]").click()}else if(ev.key=="Escape"){ui.et=null;render()}});
 document.addEventListener("keydown",ev=>{if(!ev.target.classList||!ev.target.classList.contains("sdt"))return;if(ev.key=="Enter"){ev.preventDefault();$("[data-a=editok]").click()}else if(ev.key=="Escape"){ui.ed=null;render()}});
 document.addEventListener("change",ev=>{const t=ev.target;
- if(t.classList.contains("sdt"))return;
+ if(t.classList.contains("sdt")||t.classList.contains("stm"))return;
  if(t.classList.contains("pf")){ex(t.dataset.e).profs=t.value.split("/").map(x=>x.trim()).filter(Boolean);save()}
  if(t.classList.contains("cc")){const d=t.dataset.d,n=D.y[S.yr]?.[d]?.c[+t.dataset.i]?.[0];if(n!=null){const k=ck(S.yr,d,n),v=t.value.trim()==""?null:Math.max(0,Math.round(+t.value)||0);if(v==null||v==tot(d))delete S.cc[k];else S.cc[k]=v;save();render()}return}
   if(t.classList.contains("tot")){S.tot[S.yr+t.dataset.d]=Math.max(0,+t.value||0);save();render()}});
@@ -187,11 +218,16 @@ document.addEventListener("click",ev=>{const b=ev.target.closest("[data-a]");if(
   if(!date||!from||!to||tm(from)>=tm(to))return say("اختر التاريخ ووقت بداية ونهاية صحيحين");
   const cx=slotConflict(S.yr,date,from,to,[]);if(cx)return say(cx,5000);
   S.slots.push({id:uid(),yr:S.yr,date,from,to});save();render()}
- else if(a=="editdate"){ui.ed=q.s;render();const i=$(".sdt");i&&i.focus()}else if(a=="editno"){ui.ed=null;render()}else if(a=="editroom"){ui.er={e:q.e,i:+q.i};ui.add=ui.pick=null;render()}else if(a=="erno"){ui.er=null;render()}else if(a=="erok"){applyRoomEdit(b)}else if(a=="editok"){const e=$(".sdt");if(!e||!e.value)say("اختر تاريخاً أولاً");else applyDate(e.dataset.s,e.value)}else if(a=="xlsx"){xlRender();$("#xl").classList.add("on")}else if(a=="exp")exportJSON();else if(a=="impd")$("#fileD").click();else if(a=="imps")$("#fileS").click();else if(a=="clear"){if(confirm("مسح كل المواعيد والامتحانات؟")){S.slots=[];S.exams=[];ui.add=null;save();render()}}
+ else if(a=="editdate"){ui.ed=q.s;render();const i=$(".sdt");i&&i.focus()}else if(a=="editno"){ui.ed=null;render()}else if(a=="edittime"){ui.et=q.s;ui.er=ui.add=ui.pick=null;render()}else if(a=="timeno"){ui.et=null;render()}else if(a=="timeok"){const f=$(".stm[data-k=f]"),t=$(".stm[data-k=t]");if(f&&t)applyTime(q.s,f.value,t.value)}else if(a=="editroom"){ui.er={e:q.e,i:+q.i};ui.add=ui.pick=null;render()}else if(a=="erno"){ui.er=null;render()}else if(a=="erok"){applyRoomEdit(b)}else if(a=="editok"){const e=$(".sdt");if(!e||!e.value)say("اختر تاريخاً أولاً");else applyDate(e.dataset.s,e.value)}else if(a=="xlsx"){xlRender();$("#xl").classList.add("on")}else if(a=="exp")exportJSON();else if(a=="impd")$("#fileD").click();else if(a=="imps")$("#fileS").click();else if(a=="clear"){if(confirm("مسح كل المواعيد والامتحانات؟")){S.slots=[];S.exams=[];ui.add=null;save();render()}}
  else if(a=="pick"){ui.pick=ui.pick&&ui.pick.d==q.d&&ui.pick.i==q.i?null:{d:q.d,i:+q.i};render()}
  else if(a=="put"){if(ui.pick)place(q.s,ui.pick.d,ui.pick.i);else say("اسحب مادة إلى هنا أو اضغط على مادة من القائمة أولاً")}
  else if(a=="addroom"){ui.add={e:q.e,d:q.d};render()}
  else if(a=="addno"){ui.add=null;render()}
+ else if(a=="batch"){ui.er=null;ui.pick=null;ui.add={e:q.e,d:q.d,b:1};render()}
+ else if(a=="btgo"){const f=b.closest(".bt"),e=ex(f.dataset.e),d=f.dataset.d,add=[];
+  f.querySelectorAll(".bi").forEach(l=>{const c=l.querySelector(".bc"),n=Math.round(+l.querySelector(".bn").value);if(c.checked&&n>0)add.push({d,r:c.dataset.r,n})});
+  if(!add.length)return say("حدد قاعة واحدة على الأقل بعدد طلاب صحيح");
+  e.rows.push(...add);ui.add=etot(e,d)-asg(e,d)>0?{e:e.id,d}:null;save();render();say(`تمت إضافة ${add.length} قاعة`)}
  else if(a=="addgo"){const f=b.closest(".af"),e=ex(f.dataset.e),d=f.dataset.d,r=f.querySelector(".rr").value.trim(),n=+f.querySelector(".rn").value;
   if(!r||!(n>0))return say("اكتب القاعة وعدد الطلاب");
   if((conf(r,e).length||dup(r,e,d).length)&&!b.dataset.ok){b.dataset.ok=1;b.textContent="إضافة رغم ذلك";return chk(f)}
