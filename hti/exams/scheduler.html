@@ -346,7 +346,7 @@ pickFile("#fileS",o=>{if(o.format!="hti-exam-schedule"||!o.editorState)throw Err
  else (o.levels||[]).forEach(l=>l.slots.forEach(s=>s.exams.forEach(e=>e.departments.forEach(d=>{const k=l.year+d.department;if(S.tot[k]==null&&d.totalStudents!=(D.y[l.year]?.[d.department]?.t??0))S.tot[k]=d.totalStudents}))));
  save();say("تم استيراد جدول الامتحانات")});
 /* ── Control signatures (Excel) + exam covers (print → PDF) ── */
-const PK="hti-pack-v1";let P={title:"امتحانات نهائي الفصل الدراسي الثاني 2025/2026",logo:""};
+const PK="hti-pack-v1";let P={title:"امتحانات نهائي الفصل الدراسي",logo:""};
 try{Object.assign(P,JSON.parse(localStorage.getItem(PK))||{})}catch(e){}
 const savePk=()=>{try{localStorage.setItem(PK,JSON.stringify(P))}catch(e){say("تعذر حفظ الشعار (الملف كبير)")}};
 const ROOM_AR={lh1:"م1",lh2:"م2",lh3:"م3",lh4:"م4",h1:"ط1",h2:"ط2",h3:"ط3",workshop:"ورشة"},roomAr=r=>ROOM_AR[String(r).trim().toLowerCase()]||String(r);
@@ -418,7 +418,7 @@ function printDoc(html){const f=document.createElement("iframe");f.style.cssText
 function printCovers(){const R=packRecs();if(!R.length)return say("لا توجد امتحانات موزعة على قاعات لإنشاء أغلفتها");
  const logo=P.logo?`<img src="${esc(P.logo)}" alt="logo">`:"",
  fr=(a,x,b,y)=>`<div class="field-row"><div class="field"><span class="field-label">${a}:</span><span class="field-value">${x}</span></div><div class="field"><span class="field-label">${b}:</span><span class="field-value">${y}</span></div></div>`;
- const pages=R.map(x=>`<section class="cover"><div class="top-bar"><div class="institute">وزارة التعليم العالي<br>المعهد التكنولوجي العالي بني سويف<br>قرار وزاري (1964)</div><div class="logo-box">${logo}</div><div class="dept-box">القسم: ${esc(x.dept)}<br>الفرقة: ${YN[x.yr]}</div></div><div class="main-title">${esc(P.title)}</div><div class="fields">${fr("اسم المقرر",esc(x.subject),"التاريخ",fd(x.date))}${fr("دكتور المقرر",esc(x.prof),"اليوم",dn(x.date))}${fr("القاعة",esc(x.room),"الساعة",trg(x.from,x.to))}${fr("عدد النسخ",x.n,"عدد الطلاب","")}</div></section>`).join("");
+ const pages=R.map(x=>`<section class="cover"><div class="top-bar"><div class="institute">وزارة التعليم العالي<br>المعهد التكنولوجي العالي بني سويف<br>قرار وزاري (1964)</div><div class="logo-box">${logo}</div><div class="dept-box">القسم: ${esc(x.dept)}<br>الفرقة: ${YN[x.yr]}</div></div><div class="main-title">${esc(P.title)}</div><div class="fields">${fr("اسم المقرر",esc(x.subject),"التاريخ",fd(x.date))}${fr("أستاذ المقرر",esc(x.prof),"يوم الأمتحان",dn(x.date))}${fr("القاعة",esc(x.room),"زمن الأمتحان",trg(x.from,x.to))}${fr("عدد النسخ",x.n,"عدد الطلاب","")}</div></section>`).join("");
  say("جاري تجهيز الأغلفة… اختر «حفظ بصيغة PDF» من نافذة الطباعة",5000);
  printDoc(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>exam-covers</title><style>${COVER_CSS}</style></head><body>${pages}</body></html>`)}
 function pkRender(){const n=packRecs().length,miss=S.exams.reduce((a,e)=>a+e.depts.filter(d=>!e.rows.some(r=>r.d==d)).length,0);
