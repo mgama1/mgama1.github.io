@@ -369,7 +369,7 @@ class Sh{constructor(){this.g=[];this.mg=[];this.h=[]}
   for(let r=1;r<n;r++){const cs=this.g[r],h=this.h[r];if(!cs&&!h)continue;rows+=`<row r="${r}"${h?` ht="${h}" customHeight="1"`:""}>${cs?cs.map((x,c)=>xcell(r,c,x[0],x[1])).join(""):""}</row>`}
   return `${XH}<worksheet ${XNS}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${SIG_W.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>${rows}</sheetData><mergeCells count="${this.mg.length}">${this.mg.map(m=>`<mergeCell ref="${m}"/>`).join("")}</mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>`}}
 function sigSheet(label,recs,multi){const sh=new Sh();let r=1;
- sh.merge(r,1,r,9,`جدول أعمال لجان الامتحانات  –  قسم ${label}`,"t");sh.h[r++]=28;
+ sh.merge(r,1,r,9,`جدول أعمال لجان الامتحانات  –  برنامج ${label}`,"t");sh.h[r++]=28;
  grp(recs,x=>x.date+"|"+x.from+"|"+x.to).forEach(b=>{const f=b[0];
   sh.merge(r,1,r,9,`التاريخ: ${fd(f.date)}    اليوم: ${dn(f.date)}    الفترة: ${trg(f.from,f.to)}    رئيس اللجنة:  _______________`,"d");sh.h[r++]=22;
   const ra=r,rb=r+1;
@@ -395,7 +395,7 @@ function exportSigs(){const R=packRecs();if(!R.length)return say("لا توجد 
  SIG_SHEETS.forEach(([l,ds],i)=>ds.forEach(d=>route.set(rk(d),i)));
  R.forEach(x=>{const i=route.get(rk(x.dept));if(i!=null)buckets[i].push(x);else extra.has(x.dept)?extra.get(x.dept).push(x):extra.set(x.dept,[x])});
  SIG_SHEETS.forEach(([l,ds],i)=>{if(buckets[i].length)sheets.push({name:l,xml:sigSheet(l,buckets[i],ds.length>1).xml()})});
- extra.forEach((rs,d)=>sheets.push({name:d.replace(/[\[\]:*?\/\\]/g,"").slice(0,31)||"قسم",xml:sigSheet(d,rs,false).xml()}));
+ extra.forEach((rs,d)=>sheets.push({name:d.replace(/[\[\]:*?\/\\]/g,"").slice(0,31)||"برنامج",xml:sigSheet(d,rs,false).xml()}));
  dl(xlsxPack(sheets),"exams_control_signatures_by_department.xlsx");
  say(extra.size?`تم التنزيل — أقسام غير معروفة أُضيفت في أوراق مستقلة: ${[...extra.keys()].join("، ")}`:"تم تنزيل كشوف التوقيعات",extra.size?6000:2600)}
 const COVER_CSS=`@page{size:A4 landscape;margin:1.5cm 2cm 2cm 2cm}
@@ -418,7 +418,7 @@ function printDoc(html){const f=document.createElement("iframe");f.style.cssText
 function printCovers(){const R=packRecs();if(!R.length)return say("لا توجد امتحانات موزعة على قاعات لإنشاء أغلفتها");
  const logo=P.logo?`<img src="${esc(P.logo)}" alt="logo">`:"",
  fr=(a,x,b,y)=>`<div class="field-row"><div class="field"><span class="field-label">${a}:</span><span class="field-value">${x}</span></div><div class="field"><span class="field-label">${b}:</span><span class="field-value">${y}</span></div></div>`;
- const pages=R.map(x=>`<section class="cover"><div class="top-bar"><div class="institute">وزارة التعليم العالي<br>المعهد التكنولوجي العالي بني سويف<br>قرار وزاري (1964)</div><div class="logo-box">${logo}</div><div class="dept-box">القسم: ${esc(x.dept)}<br>الفرقة: ${YN[x.yr]}</div></div><div class="main-title">${esc(P.title)}</div><div class="fields">${fr("اسم المقرر",esc(x.subject),"التاريخ",fd(x.date))}${fr("أستاذ المقرر",esc(x.prof),"يوم الأمتحان",dn(x.date))}${fr("القاعة",esc(x.room),"زمن الأمتحان",trg(x.from,x.to))}${fr("عدد النسخ",x.n,"عدد الطلاب","")}</div></section>`).join("");
+ const pages=R.map(x=>`<section class="cover"><div class="top-bar"><div class="institute">وزارة التعليم العالي<br>المعهد التكنولوجي العالي بني سويف<br>قرار وزاري (1964)</div><div class="logo-box">${logo}</div><div class="dept-box">البرنامج: ${esc(x.dept)}<br>الفرقة: ${YN[x.yr]}</div></div><div class="main-title">${esc(P.title)}</div><div class="fields">${fr("اسم المقرر",esc(x.subject),"التاريخ",fd(x.date))}${fr("أستاذ المقرر",esc(x.prof),"يوم الأمتحان",dn(x.date))}${fr("القاعة",esc(x.room),"زمن الأمتحان",trg(x.from,x.to))}${fr("عدد النسخ",x.n,"عدد الطلاب","")}</div></section>`).join("");
  say("جاري تجهيز الأغلفة… اختر «حفظ بصيغة PDF» من نافذة الطباعة",5000);
  printDoc(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>exam-covers</title><style>${COVER_CSS}</style></head><body>${pages}</body></html>`)}
 function pkRender(){const n=packRecs().length,miss=S.exams.reduce((a,e)=>a+e.depts.filter(d=>!e.rows.some(r=>r.d==d)).length,0);

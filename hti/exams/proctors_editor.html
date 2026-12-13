@@ -96,7 +96,7 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
   transition:background .15s;box-shadow:0 4px 12px rgba(6,96,159,.25);
 }
 .upload-btn:hover{background:var(--accent-text)}
-#csvInput{display:none}
+#jsonInput{display:none}
 .resume-banner{
   background:var(--s1);border:1px solid var(--accent-mid);border-radius:var(--r);
   padding:16px 20px;max-width:500px;width:100%;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow-sm);
@@ -308,6 +308,11 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
 .room-info-lbl { color: var(--text-2); font-weight: 700; font-size: 11px; }
 .room-info-val.warn { color: var(--red); font-weight: 800; }
 .room-info-val.ok { color: var(--green); font-weight: 700; }
+.room-viol-list {
+  margin-top: 8px; padding: 6px 8px; border-radius: var(--r-sm);
+  background: #fee2e2; border: 1px solid #fca5a5; color: var(--red);
+  font-size: 11.5px; font-weight: 700; display: flex; flex-direction: column; gap: 3px;
+}
 
 .mc-proctors{
   flex:1;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start;
@@ -354,11 +359,35 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
 .staging{
   width:320px;min-width:320px;background:var(--s1);border-right:1px solid var(--border);
   display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;box-shadow:-4px 0 15px rgba(0,0,0,0.03);
+  transition:width .2s ease,min-width .2s ease;
+}
+.staging.collapsed{
+  width:46px;min-width:46px;cursor:pointer;
 }
 .staging-hdr{
   padding:16px 20px;border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;background:var(--s2);
+  display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--s2);
 }
+.staging.collapsed .staging-hdr{
+  padding:12px 6px;flex-direction:column;justify-content:flex-start;gap:10px;border-bottom:none;flex:1;
+}
+.staging-hdr-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.staging-toggle-btn{
+  width:28px;height:28px;border-radius:var(--r-sm);border:1px solid var(--border);
+  background:var(--s1);color:var(--text-2);cursor:pointer;display:inline-flex;
+  align-items:center;justify-content:center;font-size:12px;transition:all .15s;padding:0;
+}
+.staging-toggle-btn:hover{background:var(--accent-light);border-color:var(--accent);color:var(--accent)}
+.staging.collapsed .staging-title-text,
+.staging.collapsed .staging-clear-btn,
+.staging.collapsed .staging-hint,
+.staging.collapsed .staging-drop{display:none}
+.staging.collapsed .staging-title{flex-direction:column;gap:8px}
+.staging-collapsed-label{
+  display:none;writing-mode:vertical-rl;font-size:13px;font-weight:800;color:var(--text-2);
+  margin-top:6px;letter-spacing:0;user-select:none;
+}
+.staging.collapsed .staging-collapsed-label{display:block}
 .staging-title{font-size:16px;font-weight:800;display:flex;align-items:center;gap:8px}
 .staging-badge{
   background:var(--red);color:#fff;font-size:13px;font-weight:800;
@@ -549,12 +578,12 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
     </div>
     <div class="upload-side-card">
       <div class="side-card-title">أو ارفع ملفاً جديداً</div>
-      <div class="side-card-sub">استخدم هذا عند النقل بين الأجهزة أو عند البدء من CSV جديد تماماً.</div>
+      <div class="side-card-sub">استخدم هذا عند النقل بين الأجهزة أو عند البدء من ملف JSON جديد تماماً.</div>
       <div class="upload-card" id="uploadCard">
         <div class="upload-title">تحميل جدول المراقبة</div>
-        <div class="upload-sub">اسحب ملف proctor_assignments.csv هنا<br>أو انقر للاختيار</div>
-        <label class="upload-btn" for="csvInput">اختر الملف</label>
-        <input type="file" id="csvInput" accept=".csv">
+        <div class="upload-sub">اسحب ملف proctor_assignments.json هنا<br>أو انقر للاختيار</div>
+        <label class="upload-btn" for="jsonInput">اختر الملف</label>
+        <input type="file" id="jsonInput" accept=".json">
       </div>
     </div>
   </div>
@@ -582,7 +611,7 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
       </button>
       <button class="btn btn-outline btn-square" onclick="openBackupHistory()" title="سجل النسخ التلقائية"><i class="fa-solid fa-clock-rotate-left"></i></button>
       <button class="btn btn-outline" onclick="resetAll()">↺ إعادة تحميل</button>
-      <button class="btn btn-amber btn-square" onclick="exportCSV()" title="تنزيل CSV"><i class="fa-solid fa-download"></i></button>
+      <button class="btn btn-amber btn-square" onclick="exportJSON()" title="تنزيل JSON"><i class="fa-solid fa-download"></i></button>
     </div>
   </div>
 
@@ -608,10 +637,19 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
     <div class="tab-panel" id="scheduleWrapper" style="display:flex;flex:1;overflow:hidden">
       <div style="flex:1;overflow-y:auto;overflow-x:auto;padding:24px;" id="scheduleScroll"><div id="scheduleArea"></div></div>
       
-      <div class="staging">
+      <div class="staging" id="stagingPanel" onclick="if(this.classList.contains('collapsed'))toggleStagingPanel()" ondragover="if(this.classList.contains('collapsed'))toggleStagingPanel(false)">
         <div class="staging-hdr">
-          <div class="staging-title">🗂 الانتظار <span class="staging-badge empty" id="stagingCount">0</span></div>
-          <button class="btn btn-outline" style="font-size:13px;padding:4px 12px" onclick="clearStaging()">مسح</button>
+          <div class="staging-title">
+            <button class="staging-toggle-btn" id="stagingToggleBtn" onclick="event.stopPropagation();toggleStagingPanel()" title="طي / توسيع لوحة الانتظار">
+              <i class="fa-solid fa-chevron-left" id="stagingToggleIcon"></i>
+            </button>
+            <span class="staging-title-text">🗂 الانتظار</span>
+            <span class="staging-badge empty" id="stagingCount">0</span>
+          </div>
+          <span class="staging-collapsed-label">🗂 الانتظار</span>
+          <div class="staging-hdr-actions">
+            <button class="btn btn-outline staging-clear-btn" style="font-size:13px;padding:4px 12px" onclick="event.stopPropagation();clearStaging()">مسح</button>
+          </div>
         </div>
         <div class="staging-hint">اسحب المراقبين من الجدول وأسقطهم هنا مؤقتاً لإعادة توزيعهم.</div>
         <div class="staging-drop" id="stagingDrop"
@@ -748,7 +786,6 @@ body{font-family:'Cairo',sans-serif;background:var(--bg);color:var(--text);font-
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 const STORAGE_KEY = 'hti_proctor_v2';
 const BACKUP_STORAGE_KEY = 'hti_proctor_backups_v1';
@@ -1303,89 +1340,123 @@ function restoreLatestBackup() {
   showToast('تمت استعادة النسخة التلقائية');
 }
 
-// ── CSV ──
-document.getElementById('csvInput').addEventListener('change', e => { if(e.target.files[0]) loadCSV(e.target.files[0]); });
+// ── JSON ──
+document.getElementById('jsonInput').addEventListener('change', e => { if(e.target.files[0]) loadJSON(e.target.files[0]); });
 const uploadCard = document.getElementById('uploadCard');
 uploadCard.addEventListener('dragover', e=>{ e.preventDefault(); uploadCard.classList.add('drag-over'); });
 uploadCard.addEventListener('dragleave', ()=>uploadCard.classList.remove('drag-over'));
-uploadCard.addEventListener('drop', e=>{ e.preventDefault(); uploadCard.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f&&f.name.endsWith('.csv'))loadCSV(f); });
+uploadCard.addEventListener('drop', e=>{ e.preventDefault(); uploadCard.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f&&f.name.toLowerCase().endsWith('.json'))loadJSON(f); });
 
-function loadCSV(file){
+function loadJSON(file){
   dismissedSavedSessionPrompt = false;
   protectCurrentState('before-import');
   const r=new FileReader();
-  r.onload=e=>parseCSV(e.target.result);
+  r.onload=e=>importJSON(e.target.result);
   r.readAsText(file,'UTF-8');
 }
 
-function parseCSV(text) {
-  if (text.charCodeAt(0)===0xFEFF) text=text.slice(1);
-  const lines=text.trim().split('\n'), headers=parseCSVLine(lines[0]);
-  proctorMeta={}; schedule={}; staging=[];
-  for (let i=1;i<lines.length;i++){
-    const line=lines[i].trim(); if(!line)continue;
-    const vals=parseCSVLine(line), row={};
-    headers.forEach((h,idx)=>row[h.trim()]=(vals[idx]||'').trim());
-    const {date,day,exam_time,room,subject,department,year,student_count,
-      proctor,proctor_weight,proctor_type,is_academic,courses,
-      room_required_n,room_required_w,room_has_academic,avail_days}=row;
-    const professor = row['professor'] || row['أستاذ المادة'] || '';
-    const tsKey=`${date}|${exam_time}`;
-    if(proctor&&!proctorMeta[proctor]){
-      const days=avail_days?avail_days.split(',').map(d=>d.trim()).filter(Boolean):['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','السبت'];
-      proctorMeta[proctor]={avail_days:days,weight:parseInt(proctor_weight)||1,type:proctor_type||'easy',is_academic:(is_academic||'').toLowerCase()==='yes'};
-    }
-    if(!schedule[tsKey]) schedule[tsKey]={date,day,exam_time,rooms:{}};
-    const isUnassigned = (room||'').trim().toUpperCase() === 'UNASSIGNED';
-    if (proctor && isUnassigned) {
-      staging.push({name: proctor, fromTsKey: tsKey, fromRoom: '__staging__'});
-      continue;
-    }
-    if(room){
-      if(!schedule[tsKey].rooms[room]) schedule[tsKey].rooms[room]={subject:'',department:'',year:'',student_count:'',professor:'',required_n:0,required_w:0,room_has_academic:false,proctors:[],entries:[]};
-      const rm = schedule[tsKey].rooms[room];
-      if(String(row.is_special||'').toLowerCase()==='yes') rm.special = true;
-      const courseEntries = parseCoursesField(courses);
-      if (courseEntries.length) {
-        courseEntries.forEach(entry => mergeRoomMetadata(rm, {
-          subject: entry.subject || subject,
-          department: entry.department || department,
-          year: entry.year || year,
-          student_count: entry.student_count || student_count,
-          professor: entry.professor || professor,
-          room_required_n,
-          room_required_w,
-          room_has_academic
+function importJSON(text) {
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    alert('ملف JSON غير صالح: ' + e.message);
+    return;
+  }
+  if (!data || typeof data !== 'object' || !data.schedule || typeof data.schedule !== 'object') {
+    alert('هذا الملف لا يحتوي على بيانات جدول مراقبة صالحة (proctor_assignments.json).');
+    return;
+  }
+
+  const defaultDays = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','السبت'];
+  proctorMeta = {};
+  schedule = {};
+  staging = Array.isArray(data.staging) ? data.staging.map(s => ({
+    name: String(s.name || '').trim(),
+    fromTsKey: s.fromTsKey || '',
+    fromRoom: s.fromRoom || '__staging__'
+  })).filter(s => s.name) : [];
+
+  const rawProctors = data.proctors || data.proctorMeta || {};
+  for (const [name, p] of Object.entries(rawProctors)) {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) continue;
+    const days = Array.isArray(p.avail_days) && p.avail_days.length ? p.avail_days.map(d => String(d).trim()).filter(Boolean) : defaultDays;
+    const weight = parseInt(p.weight, 10) || 1;
+    proctorMeta[cleanName] = {
+      avail_days: days,
+      weight,
+      type: p.type || (weight >= 2 ? 'hard' : 'easy'),
+      is_academic: Boolean(p.is_academic)
+    };
+  }
+
+  for (const [tsKey, ts] of Object.entries(data.schedule)) {
+    const date = String(ts.date || '').trim();
+    const day = String(ts.day || '').trim();
+    const exam_time = String(ts.exam_time || '').trim();
+    const key = tsKey || `${date}|${exam_time}`;
+    schedule[key] = { date, day, exam_time, rooms: {} };
+
+    for (const [roomName, r] of Object.entries(ts.rooms || {})) {
+      const rm = {
+        subject: '',
+        department: '',
+        year: '',
+        student_count: '',
+        professor: '',
+        required_n: parseInt(r.required_n, 10) || 0,
+        required_w: parseInt(r.required_w, 10) || 0,
+        room_has_academic: Boolean(r.room_has_academic),
+        proctors: [],
+        entries: []
+      };
+      if (r.special) rm.special = true;
+
+      const courseList = Array.isArray(r.courses) && r.courses.length
+        ? r.courses
+        : (Array.isArray(r.entries) && r.entries.length ? r.entries : []);
+      if (courseList.length) {
+        courseList.forEach(entry => mergeRoomMetadata(rm, {
+          subject: entry.subject || '',
+          department: entry.department || '',
+          year: entry.year ?? '',
+          student_count: entry.student_count ?? '',
+          professor: entry.professor || '',
+          room_required_n: rm.required_n,
+          room_required_w: rm.required_w,
+          room_has_academic: rm.room_has_academic ? 'yes' : 'no'
         }));
       } else {
-        mergeRoomMetadata(rm, { subject, department, year, student_count, professor, room_required_n, room_required_w, room_has_academic });
+        mergeRoomMetadata(rm, {
+          subject: r.subject || '',
+          department: r.department || '',
+          year: r.year ?? '',
+          student_count: r.student_count ?? '',
+          professor: r.professor || '',
+          room_required_n: rm.required_n,
+          room_required_w: rm.required_w,
+          room_has_academic: rm.room_has_academic ? 'yes' : 'no'
+        });
       }
-      if(proctor&&!rm.proctors.includes(proctor))rm.proctors.push(proctor);
+
+      const assignedProctors = Array.isArray(r.proctors) ? r.proctors : [];
+      assignedProctors.forEach(pName => {
+        const cleanP = String(pName || '').trim();
+        if (cleanP && !rm.proctors.includes(cleanP)) {
+          rm.proctors.push(cleanP);
+          if (!proctorMeta[cleanP]) {
+            proctorMeta[cleanP] = { avail_days: defaultDays, weight: 1, type: 'easy', is_academic: false };
+          }
+        }
+      });
+
+      schedule[key].rooms[roomName] = rm;
     }
   }
-  renderApp(); saveState();
-}
 
-function parseCSVLine(line){
-  const res=[]; let cur='',inQ=false;
-  for(let i=0;i<line.length;i++){const c=line[i];if(c==='"')inQ=!inQ;else if(c===','&&!inQ){res.push(cur);cur='';}else cur+=c;}
-  res.push(cur); return res;
-}
-
-function parseCoursesField(rawValue) {
-  const text = String(rawValue || '').trim();
-  if (!text) return [];
-  try {
-    const normalized = text
-      .replace(/\bNone\b/g, 'null')
-      .replace(/\bTrue\b/g, 'true')
-      .replace(/\bFalse\b/g, 'false')
-      .replace(/'/g, '"');
-    const parsed = JSON.parse(normalized);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (e) {
-    return [];
-  }
+  renderApp();
+  saveState();
 }
 
 function mergeUniqueValues(currentValue, nextValue) {
@@ -1649,6 +1720,11 @@ function renderMatrixCell(tsKey, roomName, roomData){
   const acStatus = room_has_academic ? (hasAc ? '<span class="room-info-val ok">✓ يوجد</span>' : '<span class="room-info-val warn">⚠ مطلوب</span>') : '<span class="room-info-val">غير مطلوب</span>';
   const nCountClass = proctors.length < required_n ? 'warn' : 'ok';
 
+  const violDetails = getViolationDetails(tsKey, roomName, roomData);
+  const violHtml = violDetails.length
+    ? `<div class="room-viol-list">${violDetails.map(msg => `<div>⚠ ${msg}</div>`).join('')}</div>`
+    : '';
+
   // Build the hidden panel HTML
   const panelHtml = `
     <div class="room-info-panel">
@@ -1671,6 +1747,7 @@ function renderMatrixCell(tsKey, roomName, roomData){
              <button class="room-info-btn" onclick="event.stopPropagation();this.closest('.mc-info').querySelector('.room-info-panel').classList.toggle('open')" title="التفاصيل">ℹ</button>
            </div>
         </div>
+        ${violHtml}
         ${panelHtml}
       </div>
       <div class="mc-proctors">
@@ -1782,16 +1859,9 @@ function renderProctorView(filter=''){
   if(!filtered.length) grid.innerHTML=`<div style="color:var(--text-3);font-size:16px;padding:40px;text-align:center;font-weight:700;">لا توجد نتائج</div>`;
 }
 
-function exportToExcel(){
+async function exportToExcel(){
   if(!Object.keys(schedule).length){ showToast('لا يوجد جدول للتصدير'); return; }
-  if(!window.XLSX){
-    showToast('مكتبة Excel غير متاحة — تحقق من الاتصال بالإنترنت');
-    return;
-  }
-  const wb = buildFinalScheduleWorkbook();
-  const filename = `hti_schedule_${new Date().toISOString().slice(0,10)}.xlsx`;
-  XLSX.writeFile(wb, filename, { bookType: 'xlsx', compression: true });
-  showToast('تم تصدير ملف Excel ✓');
+  await exportStyledXLSX();
 }
 
 function formatExportProctors(proctors = []){
@@ -1802,113 +1872,290 @@ function formatExportProctors(proctors = []){
     .join(' + ');
 }
 
-function buildFinalScheduleWorkbook(){
-  const byYearTime = {};
+function _xlCrc32(b){
+  let t = _xlCrc32.t;
+  if(!t){
+    t = _xlCrc32.t = [];
+    for(let n=0,c; n<256; n++){
+      c = n;
+      for(let k=0; k<8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+  }
+  let r = -1;
+  for(let i=0; i<b.length; i++) r = t[(r ^ b[i]) & 255] ^ (r >>> 8);
+  return (r ^ -1) >>> 0;
+}
+
+function _xlZipStore(files){
+  const enc = new TextEncoder(), parts = [], cen = [];
+  const u16 = v => [v & 255, (v >> 8) & 255];
+  const u32 = v => [v & 255, (v >> 8) & 255, (v >> 16) & 255, (v >> 24) & 255];
+  let off = 0;
+  files.forEach(([name, str]) => {
+    const nb = enc.encode(name);
+    const db = typeof str === 'string' ? enc.encode(str) : str;
+    const crc = _xlCrc32(db);
+    const lh = new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)]);
+    parts.push(lh, nb, db);
+    cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]), nb);
+    off += lh.length + nb.length + db.length;
+  });
+  const cs = cen.reduce((a, x) => a + x.length, 0);
+  const end = new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cs),...u32(off),...u16(0)]);
+  return new Blob([...parts, ...cen, end], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+const _xlEsc = s => String(s ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const _XL_YN = ['', 'الاولى', 'الثانية', 'الثالثة', 'الرابعة'];
+const _xlDate = d => { const p = String(d || '').split('-'); return p.length === 3 ? (+p[2] + '/' + +p[1] + '/' + p[0]) : String(d || ''); };
+const _xlDay = (date, fallback) => {
+  if(date){
+    try { return new Date(date + 'T12:00:00').toLocaleDateString('ar-EG', { weekday: 'long' }); } catch(e){}
+  }
+  return fallback || '';
+};
+const _xlTimeRange = timeStr => {
+  const parts = String(timeStr || '').replace(/[–—]/g, '-').split('-').map(s => s.trim()).filter(Boolean);
+  if(parts.length !== 2) return String(timeStr || '');
+  const t12 = t => {
+    const mins = examClockToMinutes(t);
+    if(mins === null) return t;
+    const h = Math.floor(mins / 60), m = mins % 60;
+    return (h % 12 || 12) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'ص' : 'م');
+  };
+  return t12(parts[0]) + ' الى ' + t12(parts[1]);
+};
+
+async function _xlLoadLogo(){
+  let dataUrl = '';
+  try {
+    const pack = JSON.parse(localStorage.getItem('hti-pack-v1') || '{}');
+    if(pack && pack.logo) dataUrl = pack.logo;
+  } catch(e){}
+  if(!dataUrl){
+    try {
+      const resp = await fetch('logo.png');
+      if(resp.ok){
+        const blob = await resp.blob();
+        dataUrl = await new Promise((ok, no) => {
+          const fr = new FileReader();
+          fr.onload = () => ok(fr.result);
+          fr.onerror = no;
+          fr.readAsDataURL(blob);
+        });
+      }
+    } catch(e){}
+  }
+  if(!dataUrl) return null;
+  try {
+    const m = /^data:image\/(png|jpeg|jpg|gif);base64,(.+)$/.exec(dataUrl);
+    if(!m) return null;
+    const im = new Image();
+    await new Promise((ok, no) => { im.onload = ok; im.onerror = no; im.src = dataUrl; });
+    const bin = atob(m[2]), by = new Uint8Array(bin.length);
+    for(let i=0; i<bin.length; i++) by[i] = bin.charCodeAt(i);
+    const h = 84, w = Math.round(im.naturalWidth * h / im.naturalHeight);
+    // Center logo across cols D..F (widths 34, 30, 12)
+    const tot = (34 + 30 + 12) * 7 + 15, dw = 34 * 7 + 5;
+    let off = Math.max(0, Math.round((tot - w) / 2)), col = 3;
+    if(off > dw){ off -= dw; col = 4; }
+    return { ext: m[1] === 'jpg' ? 'jpeg' : m[1], by, w, h, off, col };
+  } catch(e){ return null; }
+}
+
+function _buildLevelWorksheetXml(yearKey, yearRecords, lg){
+  if(!yearRecords.length) return null;
+  const L = 'ABCDEFGHI';
+  const g = [], mg = [];
+  const put = (r, c, v) => { (g[r] = g[r] || [])[c] = v; };
+  const mrg = (c, a, b) => { if(b > a) mg.push(`${L[c-1]}${a}:${L[c-1]}${b}`); };
+  const dcmp = (a, b) => String(a || '').localeCompare(String(b || ''), 'ar');
+
+  // Group by slot (date + exam_time), sorted chronologically
+  const slotMap = new Map();
+  yearRecords.forEach(rec => {
+    const key = `${rec.date}|${rec.exam_time}`;
+    if(!slotMap.has(key)) slotMap.set(key, { date: rec.date, day: rec.day, exam_time: rec.exam_time, exams: new Map() });
+    const slot = slotMap.get(key);
+    const eKey = `${rec.subject}||${rec.professor}`;
+    if(!slot.exams.has(eKey)) slot.exams.set(eKey, { subject: rec.subject, professor: rec.professor, depts: new Map() });
+    const ex = slot.exams.get(eKey);
+    const dKey = rec.department || '';
+    if(!ex.depts.has(dKey)) ex.depts.set(dKey, []);
+    ex.depts.get(dKey).push(rec);
+  });
+
+  const slots = [...slotMap.values()].sort((a, b) => {
+    if(a.date !== b.date) return a.date.localeCompare(b.date);
+    return sortTimes(a.exam_time, b.exam_time);
+  });
+
+  const O = 4;
+  let r = 3 + O;
+  const rowHeights = {};
+
+  slots.forEach(s => {
+    const st = r;
+    const exams = [...s.exams.values()].sort((a, b) => {
+      const da = [...a.depts.keys()].sort(dcmp)[0] || '\uffff';
+      const db = [...b.depts.keys()].sort(dcmp)[0] || '\uffff';
+      return dcmp(da, db) || dcmp(a.subject, b.subject);
+    });
+    exams.forEach(e => {
+      const es0 = r;
+      const depts = [...e.depts.keys()].sort(dcmp);
+      depts.forEach(d => {
+        const rs = e.depts.get(d).sort((a, b) => String(a.room).localeCompare(String(b.room), 'ar', { numeric: true }));
+        const d0 = r;
+        rs.forEach(rec => {
+          put(r, 6, rec.room);
+          const cnt = parseInt(rec.student_count, 10);
+          if(!Number.isNaN(cnt) && cnt > 0) put(r, 7, cnt);
+          const pStr = formatExportProctors(rec.proctors);
+          put(r, 9, pStr);
+          const lines = Math.max(1, Math.ceil(pStr.length / 34));
+          rowHeights[r] = Math.max(22, lines * 16 + 6);
+          r++;
+        });
+        put(d0, 8, d);
+        mrg(8, d0, r - 1);
+      });
+      put(es0, 4, e.subject);
+      put(es0, 5, e.professor);
+      mrg(4, es0, r - 1);
+      mrg(5, es0, r - 1);
+    });
+    if(r === st) r++;
+    put(st, 1, _xlDay(s.date, s.day));
+    put(st, 2, _xlDate(s.date));
+    put(st, 3, _xlTimeRange(s.exam_time));
+    mrg(1, st, r - 1);
+    mrg(2, st, r - 1);
+    mrg(3, st, r - 1);
+  });
+
+  const cell = (row, c, v, sty) => {
+    const ref = L[c - 1] + row;
+    if(v === undefined || v === '') return `<c r="${ref}" s="${sty}"/>`;
+    if(typeof v === 'number') return `<c r="${ref}" s="${sty}"><v>${v}</v></c>`;
+    return `<c r="${ref}" s="${sty}" t="inlineStr"><is><t xml:space="preserve">${_xlEsc(v)}</t></is></c>`;
+  };
+
+  const AR = ['وزارة التعليم العالي', 'المعهد التكنولوجي العالي بني سويف', 'قرار وزاري (1964)', 'لجنة الجداول'];
+  const EN = 'Ministry Of Higher Education\nHigher Technological Institute Beni Suef';
+  let rows = '';
+  for(let i=1; i<=O; i++){
+    const cs = [];
+    for(let k=1; k<=9; k++){
+      cs.push(k === 1 ? cell(i, 1, AR[i-1], 4) : (k === 7 && i === 1 ? cell(i, 7, EN, 5) : cell(i, k, '', k >= 7 ? 5 : (k <= 3 ? 4 : 0))));
+    }
+    rows += `<row r="${i}" ht="20" customHeight="1">${cs.join('')}</row>`;
+  }
+  mg.push('A1:C1', 'A2:C2', 'A3:C3', 'A4:C4', 'G1:I4');
+
+  const yrNum = parseInt(yearKey, 10);
+  const yearTitle = _XL_YN[yrNum] ? ('الفرقة ' + _XL_YN[yrNum]) : ('الفرقة ' + yearKey);
+  rows += `<row r="${O+1}" ht="26" customHeight="1">${[1,2,3,4,5,6,7,8,9].map(c => cell(O+1, c, c === 1 ? yearTitle : '', 3)).join('')}</row>`;
+  mg.unshift(`A${O+1}:I${O+1}`);
+
+  const headers = ['اليوم', 'التاريخ', 'الوقت', 'اسم المادة', 'استاذ المادة', 'المكان', 'عدد الطلاب', 'القسم', 'المراقبون'];
+  rows += `<row r="${O+2}" ht="22" customHeight="1">${headers.map((t, i) => cell(O+2, i+1, t, 2)).join('')}</row>`;
+
+  for(let i=3+O; i<r; i++){
+    const ht = rowHeights[i] || 22;
+    rows += `<row r="${i}" ht="${ht}" customHeight="1">${[1,2,3,4,5,6,7,8,9].map(c => cell(i, c, (g[i] || [])[c], 1)).join('')}</row>`;
+  }
+
+  const SG = [[1,3,'المنسق الاكاديمي'], [4,5,'الامين العام'], [6,7,'المشرف على وكالة المعهد'], [8,9,'عميد المعهد']];
+  const sr = r + 1;
+  [[sr, 26, 1], [sr+1, 60, 0]].forEach(([rw, ht, tt]) => {
+    let cs = '';
+    for(let c=1; c<=9; c++){
+      const sg = SG.find(x => c >= x[0] && c <= x[1]);
+      cs += cell(rw, c, tt && c === sg[0] ? sg[2] : '', 6);
+    }
+    rows += `<row r="${rw}" ht="${ht}" customHeight="1">${cs}</row>`;
+  });
+  SG.forEach(([a, b]) => {
+    if(b > a){
+      mg.push(`${L[a-1]}${sr}:${L[b-1]}${sr}`);
+      mg.push(`${L[a-1]}${sr+1}:${L[b-1]}${sr+1}`);
+    }
+  });
+
+  const W = [12, 13, 18, 34, 30, 12, 12, 16, 36];
+  return {
+    name: makeSafeSheetName(yearTitle),
+    xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="18"/><cols>${W.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData><mergeCells count="${mg.length}">${mg.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${lg ? '<drawing r:id="rId1"/>' : ''}</worksheet>`
+  };
+}
+
+async function exportStyledXLSX(){
+  const byYear = new Map();
   for(const ts of Object.values(schedule)){
-    for(const [rn, r] of Object.entries(ts.rooms||{})){
-      const y = (r.year || 'غير محدد').trim();
-      const t = ts.exam_time;
-      if(!byYearTime[y]) byYearTime[y] = {};
-      if(!byYearTime[y][t]) byYearTime[y][t] = [];
-      byYearTime[y][t].push({
-        day: ts.day,
-        date: ts.date,
-        exam_time: ts.exam_time,
-        room: rn,
-        subject: r.subject,
-        professor: r.professor || '',
-        department: r.department,
-        student_count: r.student_count,
-        proctors: r.proctors || []
+    for(const [rn, r] of Object.entries(ts.rooms || {})){
+      const entries = Array.isArray(r.entries) && r.entries.length ? r.entries : [{
+        subject: r.subject || '',
+        department: r.department || '',
+        year: r.year || '',
+        student_count: r.student_count || '',
+        professor: r.professor || ''
+      }];
+      entries.forEach(entry => {
+        const y = String(entry.year || r.year || 'غير محدد').trim();
+        if(!byYear.has(y)) byYear.set(y, []);
+        byYear.get(y).push({
+          date: ts.date,
+          day: ts.day,
+          exam_time: ts.exam_time,
+          room: rn,
+          subject: entry.subject || r.subject || '',
+          professor: entry.professor || r.professor || '',
+          department: entry.department || r.department || '',
+          student_count: entry.student_count || r.student_count || '',
+          proctors: r.proctors || []
+        });
       });
     }
   }
 
-  const wb = XLSX.utils.book_new();
-  const years = Object.keys(byYearTime).sort((a,b)=>a.localeCompare(b,'ar'));
-  const header = ['اليوم','التاريخ','اسم المادة','أستاذ المادة','المكان','عدد الطلاب','القسم','المراقبون'];
+  const lg = await _xlLoadLogo();
+  const yearKeys = [...byYear.keys()].sort((a, b) => {
+    const na = parseInt(a, 10), nb = parseInt(b, 10);
+    if(!Number.isNaN(na) && !Number.isNaN(nb)) return na - nb;
+    return String(a).localeCompare(String(b), 'ar');
+  });
+  const sheets = yearKeys.map(y => _buildLevelWorksheetXml(y, byYear.get(y), lg)).filter(Boolean);
+  if(!sheets.length){ showToast('لا توجد مواعيد للتصدير'); return; }
 
-  for(const year of years){
-    const times = Object.keys(byYearTime[year]).sort(sortTimes);
-    const rows = [];
-    const merges = [];
+  const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+  const styles = `${H}<styleSheet ${NS}><fonts count="3"><font><sz val="11"/><name val="DejaVu Sans"/></font><font><b/><sz val="11"/><name val="DejaVu Sans"/></font><font><b/><sz val="14"/><color rgb="FF0B5C9E"/><name val="DejaVu Sans"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE6EEF6"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="3"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border><border><left style="dotted"><color rgb="FF000000"/></left><right style="dotted"><color rgb="FF000000"/></right><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf><xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" readingOrder="2"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="right" vertical="center" readingOrder="2"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="1"/></xf><xf numFmtId="0" fontId="1" fillId="0" borderId="2" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1" readingOrder="2"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
 
-    times.forEach((time, timeIdx) => {
-      const titleRow = rows.length;
-      rows.push([`جدول ${year} ( من الساعة ${fmtExamTime(time, true)} )`, '', '', '', '', '', '', '']);
-      rows.push(header);
-      merges.push({ s: { r: titleRow, c: 0 }, e: { r: titleRow, c: 7 } });
+  const files = [
+    ['[Content_Types].xml', `${H}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${lg ? `<Default Extension="${lg.ext}" ContentType="image/${lg.ext}"/><Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>` : ''}${sheets.map((s, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${H}<workbook ${NS} xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s, i) => `<sheet name="${_xlEsc(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s, i) => `<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', styles],
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i+1}.xml`, s.xml]),
+    ...(lg ? [
+      ...sheets.map((s, i) => [`xl/worksheets/_rels/sheet${i+1}.xml.rels`, `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`]),
+      ['xl/drawings/_rels/drawing1.xml.rels', `${H}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo.${lg.ext}"/></Relationships>`],
+      ['xl/drawings/drawing1.xml', `${H}<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>${lg.col}</xdr:col><xdr:colOff>${lg.off * 9525}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${3 * 9525}</xdr:rowOff></xdr:from><xdr:ext cx="${lg.w * 9525}" cy="${lg.h * 9525}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${lg.w * 9525}" cy="${lg.h * 9525}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`],
+      [`xl/media/logo.${lg.ext}`, lg.by]
+    ] : [])
+  ];
 
-      const tableRows = byYearTime[year][time].sort((a,b) => {
-        if(a.date !== b.date) return a.date.localeCompare(b.date);
-        return a.room.localeCompare(b.room, undefined, {numeric: true});
-      });
-
-      const dateGroups = [];
-      tableRows.forEach(row => {
-        let dateGroup = dateGroups.find(dg => dg.date === row.date);
-        if(!dateGroup) {
-          dateGroup = { date: row.date, day: row.day, subjects: [], totalRows: 0 };
-          dateGroups.push(dateGroup);
-        }
-        let subjGroup = dateGroup.subjects.find(sg => sg.subject === row.subject && sg.professor === row.professor);
-        if(!subjGroup) {
-          subjGroup = { subject: row.subject, professor: row.professor, rows: [] };
-          dateGroup.subjects.push(subjGroup);
-        }
-        subjGroup.rows.push(row);
-        dateGroup.totalRows++;
-      });
-
-      let currentRow = rows.length;
-      dateGroups.forEach(dg => {
-        const dateStart = currentRow;
-        dg.subjects.forEach(sg => {
-          const subjStart = currentRow;
-          sg.rows.forEach((r, rIdx) => {
-            rows.push([
-              (dateStart === currentRow && rIdx === 0) ? (dg.day || '—') : '',
-              (dateStart === currentRow && rIdx === 0) ? (dg.date || '—') : '',
-              (rIdx === 0) ? (sg.subject || '—') : '',
-              (rIdx === 0) ? (sg.professor || '—') : '',
-              r.room || '—',
-              r.student_count || '—',
-              r.department || '—',
-              formatExportProctors(r.proctors)
-            ]);
-            currentRow++;
-          });
-          if(sg.rows.length > 1){
-            merges.push({ s: { r: subjStart, c: 2 }, e: { r: subjStart + sg.rows.length - 1, c: 2 } });
-            merges.push({ s: { r: subjStart, c: 3 }, e: { r: subjStart + sg.rows.length - 1, c: 3 } });
-          }
-        });
-        if(dg.totalRows > 1){
-          merges.push({ s: { r: dateStart, c: 0 }, e: { r: dateStart + dg.totalRows - 1, c: 0 } });
-          merges.push({ s: { r: dateStart, c: 1 }, e: { r: dateStart + dg.totalRows - 1, c: 1 } });
-        }
-      });
-
-      if(timeIdx !== times.length - 1){
-        rows.push(['', '', '', '', '', '', '', '']);
-      }
-    });
-
-    const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws['!rtl'] = true;
-    ws['!views'] = [{ rightToLeft: true }];
-    ws['!cols'] = [
-      { wch: 10 }, { wch: 12 }, { wch: 28 }, { wch: 20 },
-      { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 30 }
-    ];
-    ws['!merges'] = merges;
-
-    const sheetName = makeSafeSheetName(`السنة ${year}`);
-    XLSX.utils.book_append_sheet(wb, ws, sheetName);
-  }
-  wb.Workbook = wb.Workbook || {};
-  wb.Workbook.Views = [{ RTL: true }];
-  return wb;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(_xlZipStore(files));
+  a.download = `hti_proctor_schedule_${new Date().toISOString().slice(0, 10)}.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  showToast('تم تصدير ملف Excel ✓');
 }
 
 function makeSafeSheetName(name){
@@ -1963,6 +2210,33 @@ function validateMove(name,fromTsKey,fromRoom,toTsKey,toRoom){
   }
   if(!issues.length)issues.push({type:'ok',msg:'✅ لا توجد انتهاكات — النقل آمن'});
   return issues;
+}
+
+function getViolationDetails(tsKey, roomName, roomData) {
+  const { required_n, room_has_academic, proctors } = roomData;
+  const msgs = [];
+  if (room_has_academic && !proctors.some(p => proctorMeta[p]?.is_academic)) {
+    msgs.push('لا يوجد مراقب أكاديمي في القاعة');
+  }
+  if (proctors.length < required_n) {
+    msgs.push(`نقص في عدد المراقبين (${proctors.length} / ${required_n})`);
+  }
+  const tsData = schedule[tsKey];
+  if (tsData) {
+    for (const p of proctors) {
+      const otherRooms = Object.entries(tsData.rooms)
+        .filter(([rn, r]) => rn !== roomName && r.proctors.includes(p))
+        .map(([rn]) => rn);
+      if (otherRooms.length) {
+        msgs.push(`ازدواج حجز: "${p}" معيّن أيضاً في قاعة ${otherRooms.join('، ')}`);
+      }
+      const overlaps = findOverlapConflicts(p, tsKey);
+      for (const c of overlaps) {
+        msgs.push(`تداخل وقت: "${p}" معيّن في قاعة ${c.room} (${fmtExamTime(c.exam_time, true)})`);
+      }
+    }
+  }
+  return msgs;
 }
 
 function getViolations(tsKey,roomName,roomData){
@@ -2062,6 +2336,21 @@ function cycleViolation(){
   setTimeout(()=>cell.classList.remove('violation-focus'),2500);
   showToast(`انتهاك ${violationIndex+1} / ${violationList.length} — قاعة ${roomName}`);
 }
+function toggleStagingPanel(forceCollapsed){
+  const panel = document.getElementById('stagingPanel');
+  const icon = document.getElementById('stagingToggleIcon');
+  if (!panel) return;
+  const collapsed = typeof forceCollapsed === 'boolean'
+    ? forceCollapsed
+    : !panel.classList.contains('collapsed');
+  panel.classList.toggle('collapsed', collapsed);
+  if (icon) icon.className = collapsed ? 'fa-solid fa-chevron-right' : 'fa-solid fa-chevron-left';
+  try { localStorage.setItem('hti_staging_collapsed', collapsed ? '1' : '0'); } catch(e){}
+}
+try {
+  if (localStorage.getItem('hti_staging_collapsed') === '1') toggleStagingPanel(true);
+} catch(e){}
+
 function clearStaging(){if(!staging.length)return;if(!confirm(`إزالة ${staging.length} مراقب من الانتظار؟`))return;staging=[];renderStaging();updateStats();saveState();}
 function resetAll(){
   if(!confirm('إعادة تحميل ملف جديد؟ ستضيع التغييرات.'))return;
@@ -2070,7 +2359,7 @@ function resetAll(){
   proctorMeta={};schedule={};staging=[];
   document.getElementById('appShell').style.display='none';
   document.getElementById('uploadScreen').style.display='flex';
-  document.getElementById('csvInput').value='';
+  document.getElementById('jsonInput').value='';
   updateRecoveryUI();
 }
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2200);}
@@ -2232,12 +2521,55 @@ function deleteSpecialSession(tsKeyEnc, roomEnc){
   showToast('تم حذف اللجنة الخاصة');
 }
 
-function exportCSV(){
-  const h=['date','day','exam_time','department','year','room','subject','student_count','professor','proctor','proctor_weight','proctor_type','is_academic','room_required_n','room_required_w','room_has_academic','avail_days','is_special'];
-  const rows=[h.join(',')];
-  for(const [tsKey,ts] of Object.entries(schedule))for(const [rn,r] of Object.entries(ts.rooms))for(const p of (r.special&&!r.proctors.length?['']:r.proctors)){const m=proctorMeta[p]||{};rows.push([ts.date,ts.day,ts.exam_time,r.department,r.year,rn,r.subject,r.student_count,r.professor||'',p,m.weight||1,m.type||'easy',m.is_academic?'yes':'no',r.required_n,r.required_w,r.room_has_academic?'yes':'no',(m.avail_days||[]).join(', '),r.special?'yes':'no'].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));}
-  for(const s of staging){const ts=schedule[s.fromTsKey];const m=proctorMeta[s.name]||{};rows.push([ts?.date||'',ts?.day||'',ts?.exam_time||'','','','UNASSIGNED','','','',s.name,m.weight||1,m.type||'easy',m.is_academic?'yes':'no','','','',( m.avail_days||[]).join(', '),''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+rows.join('\n')],{type:'text/csv;charset=utf-8;'}));a.download=`proctor_assignments_edited_${new Date().toISOString().slice(0,10)}.csv`;a.click();showToast('تم تحميل نسخة احتياطية');
+function exportJSON(){
+  const scheduleOut = {};
+  for (const [tsKey, ts] of Object.entries(schedule)) {
+    const roomsOut = {};
+    for (const [rn, r] of Object.entries(ts.rooms || {})) {
+      const actualW = (r.proctors || []).reduce((s, p) => s + (proctorMeta[p]?.weight || 1), 0);
+      const hasAc = (r.proctors || []).some(p => Boolean(proctorMeta[p]?.is_academic));
+      roomsOut[rn] = {
+        required_n: r.required_n || 0,
+        required_w: r.required_w || 0,
+        actual_w: actualW,
+        room_has_academic: hasAc,
+        proctors: [...(r.proctors || [])],
+        courses: Array.isArray(r.entries) && r.entries.length ? r.entries.map(e => ({
+          subject: e.subject || '',
+          professor: e.professor || '',
+          department: e.department || '',
+          year: e.year || '',
+          student_count: parseInt(e.student_count, 10) || 0
+        })) : [{
+          subject: r.subject || '',
+          professor: r.professor || '',
+          department: r.department || '',
+          year: r.year || '',
+          student_count: parseInt(r.student_count, 10) || 0
+        }],
+        ...(r.special ? { special: true } : {})
+      };
+    }
+    scheduleOut[tsKey] = {
+      date: ts.date,
+      day: ts.day,
+      exam_time: ts.exam_time,
+      rooms: roomsOut
+    };
+  }
+  const payload = {
+    format: 'hti-proctor-assignments',
+    version: 1,
+    generatedAt: new Date().toISOString(),
+    proctors: proctorMeta,
+    schedule: scheduleOut,
+    staging
+  };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8;' }));
+  a.download = `proctor_assignments_edited_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  showToast('تم تحميل نسخة احتياطية JSON');
 }
 </script>
 </body>
